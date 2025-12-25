@@ -1,0 +1,7 @@
+deepface
+opencv-python
+numpy
+pandas
+python-dotenv
+tf-keras
+Pillow
