@@ -166,7 +166,7 @@ class AttendanceFrame(ttk.Frame):
             else:
                 self.frame_counter = 0
 
-            if self.frame_counter % 3 == 0:
+            if self.frame_counter % 1 == 0:
                 self.recognize_face(frame)
 
             # Display Frame with overlay
