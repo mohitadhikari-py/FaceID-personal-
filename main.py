@@ -1,4 +1,9 @@
-# main.py
+"""Application entry point for the FaceID desktop attendance system.
+
+This module creates the main Tkinter window, initializes the SQLite database,
+loads each feature tab, and owns application-level menu/status behavior.
+"""
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 import database
@@ -10,7 +15,21 @@ import os
 
 
 class FaceIDApp(tk.Tk):
+    """Main Tkinter application shell for FaceID.
+
+    The shell coordinates shared application concerns such as database startup,
+    menu actions, tab creation, status updates, and graceful shutdown.
+    """
+
     def __init__(self):
+        """Initialize the application window, database, tabs, and event hooks.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         super().__init__()
 
         self.title("FaceID - Desktop Face Attendance System")
@@ -58,7 +77,14 @@ class FaceIDApp(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
     def center_window(self):
-        """Center the window on the screen."""
+        """Center the main window on the user's screen.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         self.update_idletasks()
         width = self.winfo_width()
         height = self.winfo_height()
@@ -67,7 +93,14 @@ class FaceIDApp(tk.Tk):
         self.geometry(f'{width}x{height}+{x}+{y}')
 
     def create_menu(self):
-        """Create application menu bar."""
+        """Create the top-level application menu bar.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         menubar = tk.Menu(self)
 
         # File menu
@@ -92,7 +125,14 @@ class FaceIDApp(tk.Tk):
         self.config(menu=menubar)
 
     def create_header(self):
-        """Create application header."""
+        """Create the static application header and separator.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         header_frame = ttk.Frame(self, padding="10")
         header_frame.pack(fill="x", padx=10, pady=10)
 
@@ -119,7 +159,14 @@ class FaceIDApp(tk.Tk):
         separator.pack(fill="x", padx=10)
 
     def create_status_bar(self):
-        """Create status bar at bottom."""
+        """Create the status bar shown at the bottom of the window.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         self.status_bar = ttk.Frame(self, relief="sunken", borderwidth=1)
         self.status_bar.pack(side="bottom", fill="x", padx=10, pady=(0, 5))
 
@@ -134,7 +181,14 @@ class FaceIDApp(tk.Tk):
         self.update_status()
 
     def update_status(self):
-        """Update status bar with current information."""
+        """Refresh the status bar with database summary information.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         try:
             student_count = database.get_student_count()
             attendance_count = database.get_total_attendance_count()
@@ -148,7 +202,14 @@ class FaceIDApp(tk.Tk):
         self.after(5000, self.update_status)
 
     def on_tab_change(self, event):
-        """Handle tab change events."""
+        """Update status text when the active notebook tab changes.
+
+        Args:
+            event: Tkinter notebook tab-change event object.
+
+        Returns:
+            None.
+        """
         current_tab = self.notebook.index(self.notebook.select())
 
         if current_tab == 0:  # Attendance tab
@@ -159,7 +220,14 @@ class FaceIDApp(tk.Tk):
             self.status_label.config(text="Viewing attendance reports")
 
     def refresh_app(self):
-        """Refresh the application."""
+        """Refresh tab data and stop active monitoring if needed.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         # Stop any running camera
         if hasattr(self.tab_attend, 'stop_monitoring'):
             self.tab_attend.stop_monitoring()
@@ -171,7 +239,14 @@ class FaceIDApp(tk.Tk):
         messagebox.showinfo("Refreshed", "Application refreshed successfully!")
 
     def show_db_info(self):
-        """Show database information."""
+        """Display a dialog with database counts and file location.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         student_count = database.get_student_count()
         attendance_count = database.get_total_attendance_count()
 
@@ -188,7 +263,14 @@ class FaceIDApp(tk.Tk):
         messagebox.showinfo("Database Info", info_text.strip())
 
     def reinit_db(self):
-        """Reinitialize database (with confirmation)."""
+        """Recreate the attendance database after user confirmation.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         confirm = messagebox.askyesno(
             "Confirm Reinitialize",
             "⚠️ WARNING: This will delete ALL data and start fresh!\n\n"
@@ -199,6 +281,8 @@ class FaceIDApp(tk.Tk):
         if confirm:
             try:
                 # Stop cameras
+                # Cameras must be released before deleting the database because
+                # active tabs may still try to write recognition/registration data.
                 if hasattr(self.tab_attend, 'stop_monitoring'):
                     self.tab_attend.stop_monitoring()
 
@@ -220,7 +304,14 @@ class FaceIDApp(tk.Tk):
                 messagebox.showerror("Error", f"Failed to reinitialize database:\n{str(e)}")
 
     def show_about(self):
-        """Show about dialog."""
+        """Display application version and feature information.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         about_text = """
         FaceID - Desktop Face Attendance System
         Version 2.0
@@ -241,7 +332,14 @@ class FaceIDApp(tk.Tk):
         messagebox.showinfo("About FaceID", about_text.strip())
 
     def show_docs(self):
-        """Show documentation."""
+        """Display a short in-app quick start guide.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         docs_text = """
         Quick Start Guide:
 
@@ -269,7 +367,14 @@ class FaceIDApp(tk.Tk):
         messagebox.showinfo("Documentation", docs_text.strip())
 
     def on_closing(self):
-        """Handle application closing."""
+        """Stop camera resources and close the application.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         # Stop any running cameras
         if hasattr(self.tab_attend, 'stop_monitoring'):
             self.tab_attend.stop_monitoring()

@@ -1,8 +1,22 @@
+"""Model setup helper for FaceID.
+
+Run this script before first launch to download and verify the DeepFace ArcFace
+model weights, reducing the startup delay when the desktop app opens.
+"""
+
 from deepface import DeepFace
 import os
 
 
 def download_weights():
+    """Download and verify the ArcFace model weights used by FaceID.
+
+    Args:
+        None.
+
+    Returns:
+        None.
+    """
     print("------------------------------------------------")
     print("FaceID Setup: Downloading AI Models")
     print("------------------------------------------------")

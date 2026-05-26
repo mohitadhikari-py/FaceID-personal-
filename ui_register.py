@@ -1,4 +1,10 @@
-# ui_register.py
+"""Student registration UI for FaceID.
+
+This module provides the Tkinter frame used to collect student details, preview
+the webcam feed, extract an ArcFace embedding from a captured face, and save
+the new registration through the database layer.
+"""
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 import cv2
@@ -9,7 +15,17 @@ import threading
 
 
 class RegisterFrame(ttk.Frame):
+    """Tkinter frame for registering students and their face embeddings."""
+
     def __init__(self, parent):
+        """Initialize registration form state and build the interface.
+
+        Args:
+            parent: Parent Tkinter widget that owns this frame.
+
+        Returns:
+            None.
+        """
         super().__init__(parent)
         self.pack(fill="both", expand=True)
 
@@ -24,6 +40,14 @@ class RegisterFrame(ttk.Frame):
         self.create_widgets()
 
     def create_widgets(self):
+        """Create form fields, camera controls, and preview area.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         # Main container with padding
         main_container = ttk.Frame(self, padding="10")
         main_container.pack(fill="both", expand=True)
@@ -122,12 +146,28 @@ class RegisterFrame(ttk.Frame):
         self.lbl_video.pack(fill="both", expand=True)
 
     def toggle_camera(self):
+        """Start or stop the camera based on the current camera state.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         if self.is_camera_on:
             self.stop_camera()
         else:
             self.start_camera()
 
     def start_camera(self):
+        """Validate required input, open the webcam, and begin preview updates.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         # Validate required field
         if not self.name_var.get().strip():
             messagebox.showwarning("Input Required", "Please enter student name first.")
@@ -157,6 +197,14 @@ class RegisterFrame(ttk.Frame):
         self.update_frame()
 
     def stop_camera(self):
+        """Release the webcam and reset registration camera controls.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         self.is_camera_on = False
         if self.cap:
             self.cap.release()
@@ -165,10 +213,19 @@ class RegisterFrame(ttk.Frame):
         self.lbl_video.config(image='', text="Camera Feed Off\n\nClick 'Start Camera' to begin")
 
     def update_frame(self):
+        """Render the live camera preview with face-alignment guidance.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         if self.is_camera_on and self.cap:
             ret, frame = self.cap.read()
             if ret:
-                # Draw a face guide overlay
+                # The guide overlay gives the user a stable target, improving
+                # face detection quality before embedding extraction.
                 h, w = frame.shape[:2]
                 center_x, center_y = w // 2, h // 2
 
@@ -202,6 +259,14 @@ class RegisterFrame(ttk.Frame):
             self.after(10, self.update_frame)
 
     def capture_face(self):
+        """Capture the current camera frame and start registration processing.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         name = self.name_var.get().strip()
         student_id = self.student_id_var.get().strip()
         course = self.course_var.get().strip()
@@ -218,7 +283,8 @@ class RegisterFrame(ttk.Frame):
                 # Disable buttons during processing
                 self.btn_capture.config(state="disabled", text="Processing...")
 
-                # Process in separate thread
+                # DeepFace model inference can block for noticeable time, so it
+                # runs on a worker thread and reports back through ``after``.
                 threading.Thread(
                     target=self.process_registration,
                     args=(frame.copy(), name, student_id, course),  # Use copy of frame
@@ -226,6 +292,17 @@ class RegisterFrame(ttk.Frame):
                 ).start()
 
     def process_registration(self, frame, name, student_id, course):
+        """Generate a face embedding and save a student registration.
+
+        Args:
+            frame: OpenCV BGR image captured from the webcam.
+            name: Required student display name.
+            student_id: Optional student identifier from the form.
+            course: Optional course/class value from the form.
+
+        Returns:
+            None.
+        """
         try:
             # Lazy import
             from deepface import DeepFace
@@ -249,7 +326,9 @@ class RegisterFrame(ttk.Frame):
 
                 success, error = database.add_student(name, embedding, student_id, course)
 
-                # Update UI in main thread
+                # Tkinter widgets must be updated on the main thread, so the
+                # callback is scheduled through ``after`` instead of called
+                # directly from this worker thread.
                 self.after(0, self.registration_callback, success, error, name, student_id, course)
             else:
                 self.after(0, lambda: messagebox.showwarning("AI Error", "No face detected in the image."))
@@ -267,6 +346,18 @@ class RegisterFrame(ttk.Frame):
             self.after(0, lambda: self.btn_capture.config(state="normal", text="✅ Capture & Register"))
 
     def registration_callback(self, success, error, name, student_id, course):
+        """Handle registration completion on the Tkinter main thread.
+
+        Args:
+            success: True if the database insert succeeded.
+            error: Error message returned by the database layer, if any.
+            name: Student name submitted for registration.
+            student_id: Optional submitted student identifier.
+            course: Optional submitted course/class value.
+
+        Returns:
+            None.
+        """
         if success:
             # Build success message
             details = [f"Name: {name}"]

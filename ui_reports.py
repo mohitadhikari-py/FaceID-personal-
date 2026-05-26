@@ -1,4 +1,10 @@
-# ui_reports.py
+"""Attendance report UI for FaceID.
+
+This module provides the Tkinter frame for viewing attendance records, applying
+date filters, copying/deleting selected rows, clearing attendance data, and
+exporting reports to CSV.
+"""
+
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import database
@@ -7,13 +13,31 @@ import pandas as pd
 
 
 class ReportsFrame(ttk.Frame):
+    """Tkinter frame for attendance reporting and export workflows."""
+
     def __init__(self, parent):
+        """Initialize the reports interface and load initial data.
+
+        Args:
+            parent: Parent Tkinter widget that owns this frame.
+
+        Returns:
+            None.
+        """
         super().__init__(parent)
         self.pack(fill="both", expand=True)
         self.create_widgets()
         self.load_data()
 
     def create_widgets(self):
+        """Create toolbar controls, filters, statistics, and results table.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         # Main container
         main_container = ttk.Frame(self, padding="10")
         main_container.pack(fill="both", expand=True)
@@ -107,7 +131,14 @@ class ReportsFrame(ttk.Frame):
         self.setup_context_menu()
 
     def setup_context_menu(self):
-        """Setup right-click context menu for the treeview."""
+        """Set up right-click context menu actions for the report table.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         self.context_menu = tk.Menu(self, tearoff=0)
         self.context_menu.add_command(label="Copy Selected", command=self.copy_selected)
         self.context_menu.add_command(label="Delete Selected", command=self.delete_selected)
@@ -116,14 +147,28 @@ class ReportsFrame(ttk.Frame):
         self.tree.bind("<Button-3>", self.show_context_menu)
 
     def show_context_menu(self, event):
-        """Show context menu on right-click."""
+        """Show the report table context menu for the clicked row.
+
+        Args:
+            event: Tkinter mouse event containing pointer coordinates.
+
+        Returns:
+            None.
+        """
         item = self.tree.identify_row(event.y)
         if item:
             self.tree.selection_set(item)
             self.context_menu.post(event.x_root, event.y_root)
 
     def copy_selected(self):
-        """Copy selected rows to clipboard."""
+        """Copy selected report rows to the system clipboard.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         selected_items = self.tree.selection()
         if not selected_items:
             return
@@ -138,7 +183,14 @@ class ReportsFrame(ttk.Frame):
         messagebox.showinfo("Copied", f"Copied {len(selected_items)} row(s) to clipboard")
 
     def delete_selected(self):
-        """Delete selected attendance records."""
+        """Delete selected attendance records after confirmation.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         selected_items = self.tree.selection()
         if not selected_items:
             return
@@ -165,7 +217,14 @@ class ReportsFrame(ttk.Frame):
             self.load_data()
 
     def clear_data_confirm(self):
-        """Confirm and clear all attendance data."""
+        """Confirm and delete all attendance rows.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         confirm = messagebox.askyesno(
             "Confirm Clear All",
             "Are you sure you want to clear ALL attendance records?\n\nThis action cannot be undone!"
@@ -182,7 +241,14 @@ class ReportsFrame(ttk.Frame):
             self.load_data()
 
     def load_data(self):
-        """Load data into the treeview with optional filtering."""
+        """Load attendance data into the table with the selected date filter.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         # Clear existing data
         for item in self.tree.get_children():
             self.tree.delete(item)
@@ -190,7 +256,8 @@ class ReportsFrame(ttk.Frame):
         # Get data based on filter
         df = database.get_attendance_logs()
 
-        # Apply date filter
+        # Filtering is done in pandas after fetching the joined report data so
+        # the UI can reuse one database query for all visible filter modes.
         filter_option = self.date_filter_var.get()
         if filter_option != "All Time" and not df.empty:
             current_date = datetime.now().date()
@@ -230,7 +297,14 @@ class ReportsFrame(ttk.Frame):
         self.auto_resize_columns()
 
     def auto_resize_columns(self):
-        """Auto-resize columns to fit content."""
+        """Resize table columns based on currently displayed content.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         for col in self.tree["columns"]:
             max_width = 0
             for item in self.tree.get_children():
@@ -245,14 +319,22 @@ class ReportsFrame(ttk.Frame):
             self.tree.column(col, width=max_width)
 
     def export_csv(self):
-        """Export attendance data to CSV file."""
+        """Export all attendance records to a user-selected CSV file.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         df = database.get_attendance_logs()
 
         if df.empty:
             messagebox.showinfo("No Data", "There is no attendance data to export.")
             return
 
-        # Add formatted date and time columns
+        # Keep raw timestamps in the database, but export date and time as
+        # separate columns because that format is easier to sort and read.
         df['Formatted_Date'] = pd.to_datetime(df['timestamp']).dt.strftime("%Y-%m-%d")
         df['Formatted_Time'] = pd.to_datetime(df['timestamp']).dt.strftime("%H:%M:%S")
 

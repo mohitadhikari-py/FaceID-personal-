@@ -1,4 +1,10 @@
-# ui_attendance.py
+"""Live attendance monitoring UI for FaceID.
+
+This module provides the Tkinter frame that opens the webcam, runs ArcFace
+recognition against registered students, marks attendance, and renders the
+camera feed with recognition overlays.
+"""
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 import cv2
@@ -10,7 +16,17 @@ from datetime import datetime
 
 
 class AttendanceFrame(ttk.Frame):
+    """Tkinter frame for live camera-based attendance monitoring."""
+
     def __init__(self, parent):
+        """Initialize attendance state and build the monitoring interface.
+
+        Args:
+            parent: Parent Tkinter widget that owns this frame.
+
+        Returns:
+            None.
+        """
         super().__init__(parent)
         self.pack(fill="both", expand=True)
 
@@ -23,6 +39,14 @@ class AttendanceFrame(ttk.Frame):
         self.create_widgets()
 
     def create_widgets(self):
+        """Create controls, status labels, statistics, and video display area.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         # Main container
         main_container = ttk.Frame(self, padding="10")
         main_container.pack(fill="both", expand=True)
@@ -96,6 +120,14 @@ class AttendanceFrame(ttk.Frame):
         self.lbl_video.pack(fill="both", expand=True)
 
     def start_monitoring(self):
+        """Load registered students, open the camera, and start processing.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         # Reload students from DB
         self.students = database.get_all_students()
         if not self.students:
@@ -136,6 +168,14 @@ class AttendanceFrame(ttk.Frame):
         self.process_loop()
 
     def stop_monitoring(self):
+        """Stop camera monitoring and reset the attendance UI state.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         self.is_running = False
         if self.cap:
             self.cap.release()
@@ -148,19 +188,37 @@ class AttendanceFrame(ttk.Frame):
                               text="Monitoring Inactive\n\nClick 'Start Monitoring' to begin")
 
     def find_cosine_distance(self, source_representation, test_representation):
-        """Calculate cosine distance between two embeddings."""
+        """Calculate cosine distance between two face embeddings.
+
+        Args:
+            source_representation: First embedding vector.
+            test_representation: Second embedding vector to compare.
+
+        Returns:
+            Cosine distance as a float where smaller values indicate stronger
+            similarity.
+        """
         a = np.matmul(np.transpose(source_representation), test_representation)
         b = np.sum(np.multiply(source_representation, source_representation))
         c = np.sum(np.multiply(test_representation, test_representation))
         return 1 - (a / (np.sqrt(b) * np.sqrt(c)))
 
     def process_loop(self):
+        """Read camera frames, run recognition periodically, and update video.
+
+        Args:
+            None.
+
+        Returns:
+            None.
+        """
         if not self.is_running or not self.cap:
             return
 
         ret, frame = self.cap.read()
         if ret:
-            # Process recognition on every 3rd frame to reduce CPU usage
+            # ArcFace inference is expensive, so recognition runs on every
+            # third frame while the UI still renders near real-time video.
             if hasattr(self, 'frame_counter'):
                 self.frame_counter += 1
             else:
@@ -169,7 +227,8 @@ class AttendanceFrame(ttk.Frame):
             if self.frame_counter % 3 == 0:
                 self.recognize_face(frame)
 
-            # Display Frame with overlay
+            # Draw overlays on a display copy so the recognition method can
+            # annotate the current frame without affecting camera capture.
             display_frame = frame.copy()
 
             # Add monitoring status overlay
@@ -205,6 +264,14 @@ class AttendanceFrame(ttk.Frame):
         self.after(33, self.process_loop)
 
     def recognize_face(self, frame):
+        """Detect faces in a frame and mark attendance for matched students.
+
+        Args:
+            frame: OpenCV BGR image from the active webcam.
+
+        Returns:
+            None.
+        """
         try:
             # Lazy import inside method
             from deepface import DeepFace
@@ -225,7 +292,8 @@ class AttendanceFrame(ttk.Frame):
                 embedding = face_obj["embedding"]
                 area = face_obj["facial_area"]
 
-                # Scale coordinates back up
+                # Coordinates come from the half-size frame used for faster
+                # inference, so scale them back to match the displayed frame.
                 x = area['x'] * 2
                 y = area['y'] * 2
                 w = area['w'] * 2
@@ -238,7 +306,8 @@ class AttendanceFrame(ttk.Frame):
                 min_dist = 100
                 confidence = 0
 
-                # ArcFace threshold for Cosine distance
+                # ArcFace threshold for cosine distance. Values below this are
+                # treated as a match to a registered embedding.
                 THRESHOLD = 0.68
                 student_db_id = None
 
@@ -287,7 +356,9 @@ class AttendanceFrame(ttk.Frame):
 
                 # Mark attendance if recognized
                 if student_db_id and match_name != "Unknown":
-                    # Prevent spamming - check if recently recognized
+                    # Keep a UI-level cooldown in addition to the database
+                    # duplicate guard so one person does not repeatedly update
+                    # the status bar while standing in front of the camera.
                     current_time = datetime.now()
                     if student_db_id not in self.last_recognition or \
                             (current_time - self.last_recognition[student_db_id]).seconds > 30:  # 30-second cooldown
